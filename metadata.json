@@ -1,0 +1,10 @@
+{
+  "name": "Development code sharing assets repository ",
+  "description": "Windows-installable collaborative studio for sharing Unity C# scripts remotely and talking with your team over live voice chat.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

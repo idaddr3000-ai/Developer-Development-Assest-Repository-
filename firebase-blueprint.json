@@ -1,0 +1,236 @@
+{
+  "entities": {
+    "UserPrivate": {
+      "title": "Private User Profile",
+      "description": "Stores private account information including email strictly isolated to the owner.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "photoURL", "createdAt", "updatedAt"]
+    },
+    "UserProjectRef": {
+      "title": "User Project Reference",
+      "description": "Tracks Unity projects a user belongs to so queries stay strictly owner-scoped.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "unityVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "role": { "type": "string", "enum": ["owner", "collaborator"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "inviteCode": { "type": "string", "minLength": 6, "maxLength": 12, "pattern": "^[A-Z0-9]+$" },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "projectName", "unityVersion", "role", "ownerId", "inviteCode", "joinedAt"]
+    },
+    "PublicProfile": {
+      "title": "Public Developer Profile",
+      "description": "Minimal non-PII profile shown beside shared scripts and voice peers.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "unityVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "avatarEffect": { "type": "string", "enum": ["none", "pulse", "cyber", "aurora", "flame", "holo"] },
+        "presenceStatus": { "type": "string", "enum": ["online", "idle", "dnd", "invisible"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "photoURL", "unityVersion", "updatedAt"]
+    },
+    "Project": {
+      "title": "Unity Collaboration Project",
+      "description": "Shared remote Unity workspace room containing scripts, comments, and voice chat.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 400 },
+        "unityVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "inviteCode": { "type": "string", "minLength": 6, "maxLength": 12, "pattern": "^[A-Z0-9]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "description", "unityVersion", "ownerId", "inviteCode", "createdAt", "updatedAt"]
+    },
+    "Invite": {
+      "title": "Project Invite Code",
+      "description": "Direct lookup entry enabling friends to join a Unity room with an invite code.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "unityVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "projectName", "unityVersion", "ownerId", "createdAt"]
+    },
+    "ProjectMember": {
+      "title": "Project Member",
+      "description": "Membership record acting as the Master Gate for all project subcollections.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["owner", "collaborator"] },
+        "inviteCode": { "type": "string", "minLength": 6, "maxLength": 12, "pattern": "^[A-Z0-9]+$" },
+        "activeFileId": { "type": "string", "maxLength": 128 },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "photoURL", "role", "inviteCode", "activeFileId", "joinedAt", "updatedAt"]
+    },
+    "ProjectScript": {
+      "title": "Unity Project Script",
+      "description": "Collaborative C# or shader file synced across team members in a project.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "folder": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "language": { "type": "string", "enum": ["csharp", "hlsl", "shader", "json"] },
+        "code": { "type": "string", "maxLength": 120000 },
+        "description": { "type": "string", "maxLength": 400 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "lastEditorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lastEditorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "version": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "folder", "language", "code", "description", "authorId", "authorName", "lastEditorId", "lastEditorName", "version", "createdAt", "updatedAt"]
+    },
+    "ProjectComment": {
+      "title": "Project Chat & Script Note",
+      "description": "Real-time team message or line-referenced Unity code review comment.",
+      "type": "object",
+      "properties": {
+        "scriptId": { "type": "string", "maxLength": 128 },
+        "scriptName": { "type": "string", "maxLength": 100 },
+        "lineNumber": { "type": "integer" },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorPhoto": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["scriptId", "scriptName", "lineNumber", "body", "authorId", "authorName", "authorPhoto", "createdAt"]
+    },
+    "VoicePeer": {
+      "title": "Voice Chat Peer",
+      "description": "Active member currently connected to a project's live WebRTC voice room.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "muted": { "type": "boolean" },
+        "speaking": { "type": "boolean" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "photoURL", "muted", "speaking", "joinedAt", "updatedAt"]
+    },
+    "VoiceSignal": {
+      "title": "WebRTC Voice Signal",
+      "description": "Ephemeral offer, answer, or ICE candidate exchanged between voice peers.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["offer", "answer", "ice"] },
+        "payload": { "type": "string", "minLength": 1, "maxLength": 20000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUid", "toUid", "type", "payload", "createdAt"]
+    },
+    "CommunityScript": {
+      "title": "Community Unity Script",
+      "description": "Public Unity C# scripts shared by developers for browsing, copying, and forking.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["Movement", "Camera", "Combat", "Inventory", "Audio", "UI", "Utility", "Multiplayer"] },
+        "unityVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "code": { "type": "string", "minLength": 1, "maxLength": 80000 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "isPublic": { "type": "boolean" },
+        "likesCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "fileName", "category", "unityVersion", "description", "code", "authorId", "authorName", "isPublic", "likesCount", "createdAt", "updatedAt"]
+    },
+    "CommunityLike": {
+      "title": "Community Script Like",
+      "description": "Tracks which signed-in developer liked a shared community script.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Private owner-only user profile with email PII."
+    },
+    "/users/{userId}/projectRefs/{projectId}": {
+      "schema": { "$ref": "#/entities/UserProjectRef" },
+      "description": "Owner-scoped index of Unity projects this user joined."
+    },
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Non-PII public profile card for teammates."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Shared Unity collaboration workspace room."
+    },
+    "/invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/Invite" },
+      "description": "Invite code lookup map for joining shared rooms."
+    },
+    "/projects/{projectId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/ProjectMember" },
+      "description": "Project membership roster enforcing Master Gate access."
+    },
+    "/projects/{projectId}/scripts/{scriptId}": {
+      "schema": { "$ref": "#/entities/ProjectScript" },
+      "description": "Collaborative Unity C# and shader scripts."
+    },
+    "/projects/{projectId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/ProjectComment" },
+      "description": "Real-time team notes and line comments."
+    },
+    "/projects/{projectId}/voicePeers/{peerId}": {
+      "schema": { "$ref": "#/entities/VoicePeer" },
+      "description": "Peers currently joined in live WebRTC voice chat."
+    },
+    "/projects/{projectId}/voiceSignals/{signalId}": {
+      "schema": { "$ref": "#/entities/VoiceSignal" },
+      "description": "Ephemeral WebRTC signaling payloads scoped to recipient."
+    },
+    "/communityScripts/{scriptId}": {
+      "schema": { "$ref": "#/entities/CommunityScript" },
+      "description": "Public Unity C# scripts shared by developers."
+    },
+    "/communityScripts/{scriptId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/CommunityLike" },
+      "description": "Per-user like record for atomic likesCount updates."
+    }
+  }
+}

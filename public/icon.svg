@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="DDCSAS Logo">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="46%" r="60%">
+      <stop offset="0%" stop-color="#2D1047" />
+      <stop offset="55%" stop-color="#19072A" />
+      <stop offset="100%" stop-color="#0E031A" />
+    </radialGradient>
+    <linearGradient id="leftTop" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00F0B5" />
+      <stop offset="100%" stop-color="#00A6E8" />
+    </linearGradient>
+    <linearGradient id="leftBot" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E8B2" />
+      <stop offset="60%" stop-color="#009BD1" />
+      <stop offset="100%" stop-color="#006A8E" />
+    </linearGradient>
+    <linearGradient id="rightTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E1306C" />
+      <stop offset="100%" stop-color="#F77737" />
+    </linearGradient>
+    <linearGradient id="rightBot" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F59E0B" />
+      <stop offset="55%" stop-color="#F26338" />
+      <stop offset="100%" stop-color="#C82F58" />
+    </linearGradient>
+    <linearGradient id="slashShadow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="96" fill="url(#bg)" />
+
+  <!-- Left < chevron ribbon -->
+  <g transform="translate(256, 256)">
+    <!-- lower arm -->
+    <path d="M -134 -6 L -38 92 C -26 104 -8 104 4 92 C 16 80 16 62 4 50 L -76 -30 Z" fill="url(#leftBot)" />
+    <!-- upper arm -->
+    <path d="M -38 -114 C -26 -126 -8 -126 4 -114 C 16 -102 16 -84 4 -72 L -84 16 C -96 28 -114 28 -126 16 L -142 0 C -154 -12 -154 -30 -142 -42 Z" fill="url(#leftTop)" />
+    <!-- rounded corner cap blending smoothly -->
+    <circle cx="-113" cy="-13" r="30" fill="#00E8B2" />
+  </g>
+
+  <!-- Right > chevron ribbon -->
+  <g transform="translate(256, 256)">
+    <!-- upper arm -->
+    <path d="M 134 6 L 38 -92 C 26 -104 8 -104 -4 -92 C -16 -80 -16 -62 -4 -50 L 76 30 Z" fill="url(#rightTop)" />
+    <!-- lower arm -->
+    <path d="M 38 114 C 26 126 8 126 -4 114 C -16 102 -16 84 -4 72 L 84 -16 C 96 -28 114 -28 126 -16 L 142 0 C 154 12 154 30 142 42 Z" fill="url(#rightBot)" />
+    <circle cx="113" cy="13" r="30" fill="#F68B2C" />
+  </g>
+
+  <!-- Center diagonal white / slash -->
+  <g transform="rotate(18 256 256)">
+    <rect x="229" y="96" width="54" height="320" rx="27" fill="#FFFFFF" />
+  </g>
+</svg>

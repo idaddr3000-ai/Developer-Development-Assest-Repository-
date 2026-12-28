@@ -1,0 +1,462 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // === Global Primitives ===
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidInviteCode(code) {
+      return code is string && code.size() >= 6 && code.size() <= 12 && code.matches('^[A-Z0-9]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStringBetween(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isProjectMember(projectId) {
+      return isSignedIn() && exists(/databases/$(database)/documents/projects/$(projectId)/members/$(request.auth.uid));
+    }
+
+    function isProjectOwner(projectId) {
+      return isSignedIn() && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+    }
+
+    // === Validation Blueprints ===
+    function isValidUserPrivate(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isStringBetween(data.email, 3, 254)
+        && isStringBetween(data.displayName, 1, 80)
+        && isStringBetween(data.photoURL, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProjectRef(data, projectId) {
+      return data.keys().hasAll(['projectId', 'projectName', 'unityVersion', 'role', 'ownerId', 'inviteCode', 'joinedAt'])
+        && data.keys().hasOnly(['projectId', 'projectName', 'unityVersion', 'role', 'ownerId', 'inviteCode', 'joinedAt'])
+        && data.projectId == projectId
+        && isValidId(data.projectId)
+        && isStringBetween(data.projectName, 1, 80)
+        && isStringBetween(data.unityVersion, 1, 32)
+        && (data.role == 'owner' || data.role == 'collaborator')
+        && isValidId(data.ownerId)
+        && isValidInviteCode(data.inviteCode)
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidPublicProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'unityVersion', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'unityVersion', 'avatarEffect', 'presenceStatus', 'updatedAt'])
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isStringBetween(data.displayName, 1, 80)
+        && isStringBetween(data.photoURL, 0, 500)
+        && isStringBetween(data.unityVersion, 1, 32)
+        && (!('avatarEffect' in data) || (data.avatarEffect in ['none', 'pulse', 'cyber', 'aurora', 'flame', 'holo']))
+        && (!('presenceStatus' in data) || (data.presenceStatus in ['online', 'idle', 'dnd', 'invisible']))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['name', 'description', 'unityVersion', 'ownerId', 'inviteCode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'description', 'unityVersion', 'ownerId', 'inviteCode', 'createdAt', 'updatedAt'])
+        && isStringBetween(data.name, 1, 80)
+        && isStringBetween(data.description, 0, 400)
+        && isStringBetween(data.unityVersion, 1, 32)
+        && isValidId(data.ownerId)
+        && isValidInviteCode(data.inviteCode)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvite(data) {
+      return data.keys().hasAll(['projectId', 'projectName', 'unityVersion', 'ownerId', 'createdAt'])
+        && data.keys().hasOnly(['projectId', 'projectName', 'unityVersion', 'ownerId', 'createdAt'])
+        && isValidId(data.projectId)
+        && isStringBetween(data.projectName, 1, 80)
+        && isStringBetween(data.unityVersion, 1, 32)
+        && data.ownerId == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProjectMember(data, memberId) {
+      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'role', 'inviteCode', 'activeFileId', 'joinedAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'role', 'inviteCode', 'activeFileId', 'joinedAt', 'updatedAt'])
+        && data.uid == memberId
+        && isValidId(data.uid)
+        && isStringBetween(data.displayName, 1, 80)
+        && isStringBetween(data.photoURL, 0, 500)
+        && (data.role == 'owner' || data.role == 'collaborator')
+        && isValidInviteCode(data.inviteCode)
+        && isStringBetween(data.activeFileId, 0, 128)
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProjectScript(data) {
+      return data.keys().hasAll(['name', 'folder', 'language', 'code', 'description', 'authorId', 'authorName', 'lastEditorId', 'lastEditorName', 'version', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'folder', 'language', 'code', 'description', 'authorId', 'authorName', 'lastEditorId', 'lastEditorName', 'version', 'createdAt', 'updatedAt'])
+        && isStringBetween(data.name, 1, 100)
+        && isStringBetween(data.folder, 1, 120)
+        && (data.language == 'csharp' || data.language == 'hlsl' || data.language == 'shader' || data.language == 'json')
+        && isStringBetween(data.code, 0, 120000)
+        && isStringBetween(data.description, 0, 400)
+        && isValidId(data.authorId)
+        && isStringBetween(data.authorName, 1, 80)
+        && isValidId(data.lastEditorId)
+        && isStringBetween(data.lastEditorName, 1, 80)
+        && data.version is int && data.version >= 1 && data.version <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasAll(['scriptId', 'scriptName', 'lineNumber', 'body', 'authorId', 'authorName', 'authorPhoto', 'createdAt'])
+        && data.keys().hasOnly(['scriptId', 'scriptName', 'lineNumber', 'body', 'authorId', 'authorName', 'authorPhoto', 'createdAt'])
+        && isStringBetween(data.scriptId, 0, 128)
+        && isStringBetween(data.scriptName, 0, 100)
+        && data.lineNumber is int && data.lineNumber >= 0 && data.lineNumber <= 100000
+        && isStringBetween(data.body, 1, 1500)
+        && data.authorId == request.auth.uid
+        && isStringBetween(data.authorName, 1, 80)
+        && isStringBetween(data.authorPhoto, 0, 500)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidVoicePeer(data, peerId) {
+      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'muted', 'speaking', 'joinedAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'muted', 'speaking', 'joinedAt', 'updatedAt'])
+        && data.uid == peerId
+        && data.uid == request.auth.uid
+        && isStringBetween(data.displayName, 1, 80)
+        && isStringBetween(data.photoURL, 0, 500)
+        && data.muted is bool
+        && data.speaking is bool
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVoiceSignal(data) {
+      return data.keys().hasAll(['fromUid', 'toUid', 'type', 'payload', 'createdAt'])
+        && data.keys().hasOnly(['fromUid', 'toUid', 'type', 'payload', 'createdAt'])
+        && data.fromUid == request.auth.uid
+        && isValidId(data.toUid)
+        && data.toUid != request.auth.uid
+        && (data.type == 'offer' || data.type == 'answer' || data.type == 'ice')
+        && isStringBetween(data.payload, 1, 20000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCommunityScript(data) {
+      return data.keys().hasAll(['title', 'fileName', 'category', 'unityVersion', 'description', 'code', 'authorId', 'authorName', 'isPublic', 'likesCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'fileName', 'category', 'unityVersion', 'description', 'code', 'authorId', 'authorName', 'isPublic', 'likesCount', 'createdAt', 'updatedAt'])
+        && isStringBetween(data.title, 1, 100)
+        && isStringBetween(data.fileName, 1, 100)
+        && (data.category == 'Movement' || data.category == 'Camera' || data.category == 'Combat' || data.category == 'Inventory' || data.category == 'Audio' || data.category == 'UI' || data.category == 'Utility' || data.category == 'Multiplayer')
+        && isStringBetween(data.unityVersion, 1, 32)
+        && isStringBetween(data.description, 1, 500)
+        && isStringBetween(data.code, 1, 80000)
+        && isValidId(data.authorId)
+        && isStringBetween(data.authorName, 1, 80)
+        && data.isPublic is bool
+        && data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 10000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommunityLike(data, userId) {
+      return data.keys().hasAll(['uid', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'createdAt'])
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    // === 1. Private User Profile (Strict PII Isolation) ===
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidUserPrivate(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidUserPrivate(incoming(), userId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+
+      // Owner-scoped project membership index
+      match /projectRefs/{projectId} {
+        allow get: if isValidId(userId) && isValidId(projectId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isVerified() && isValidId(userId) && isValidId(projectId) && isOwner(userId)
+          && isValidProjectRef(incoming(), projectId)
+          && incoming().joinedAt == request.time
+          && existsAfter(/databases/$(database)/documents/projects/$(projectId)/members/$(userId));
+        allow update: if isVerified() && isValidId(userId) && isValidId(projectId) && isOwner(userId)
+          && isValidProjectRef(incoming(), projectId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['projectName', 'unityVersion'])
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().role == existing().role
+          && incoming().inviteCode == existing().inviteCode
+          && incoming().joinedAt == existing().joinedAt;
+        allow delete: if isVerified() && isValidId(userId) && isValidId(projectId) && isOwner(userId);
+      }
+    }
+
+    // === 2. Public Non-PII Developer Profiles ===
+    match /profiles/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if false;
+      allow create: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'unityVersion', 'avatarEffect', 'presenceStatus', 'updatedAt'])
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // === 3. Project Invite Lookup (Exact Get Only, No List) ===
+    match /invites/{inviteCode} {
+      allow get: if isValidInviteCode(inviteCode) && isSignedIn();
+      allow list: if false;
+      allow create: if isVerified() && isValidInviteCode(inviteCode)
+        && isValidInvite(incoming())
+        && incoming().createdAt == request.time
+        && getAfter(/databases/$(database)/documents/projects/$(incoming().projectId)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/projects/$(incoming().projectId)).data.inviteCode == inviteCode;
+      allow update: if false;
+      allow delete: if isVerified() && isValidInviteCode(inviteCode)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // === 4. Shared Unity Projects & Subcollections ===
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isProjectMember(projectId);
+      allow list: if false;
+      allow create: if isVerified() && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/projects/$(projectId)/members/$(request.auth.uid));
+      allow update: if isVerified() && isValidId(projectId)
+        && isValidProject(incoming())
+        && isProjectOwner(projectId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'unityVersion', 'updatedAt'])
+        && incoming().ownerId == existing().ownerId
+        && incoming().inviteCode == existing().inviteCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+
+      // Master Gate Membership Subcollection
+      match /members/{memberId} {
+        allow get: if isValidId(projectId) && isValidId(memberId) && (isOwner(memberId) || isProjectMember(projectId));
+        allow list: if isValidId(projectId) && isProjectMember(projectId);
+        allow create: if isVerified() && isValidId(projectId) && isValidId(memberId)
+          && isOwner(memberId)
+          && isValidProjectMember(incoming(), memberId)
+          && incoming().joinedAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            (incoming().role == 'owner'
+              && getAfter(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid
+              && getAfter(/databases/$(database)/documents/projects/$(projectId)).data.inviteCode == incoming().inviteCode)
+            ||
+            (incoming().role == 'collaborator'
+              && exists(/databases/$(database)/documents/projects/$(projectId))
+              && get(/databases/$(database)/documents/projects/$(projectId)).data.inviteCode == incoming().inviteCode)
+          );
+        allow update: if isVerified() && isValidId(projectId) && isValidId(memberId)
+          && isOwner(memberId)
+          && isProjectMember(projectId)
+          && isValidProjectMember(incoming(), memberId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'activeFileId', 'updatedAt'])
+          && incoming().uid == existing().uid
+          && incoming().role == existing().role
+          && incoming().inviteCode == existing().inviteCode
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().updatedAt == request.time;
+        allow delete: if isVerified() && isValidId(projectId) && isValidId(memberId)
+          && (isOwner(memberId) || isProjectOwner(projectId));
+      }
+
+      // Collaborative Unity Scripts
+      match /scripts/{scriptId} {
+        allow get: if isValidId(projectId) && isValidId(scriptId) && isProjectMember(projectId);
+        allow list: if isValidId(projectId) && isProjectMember(projectId);
+        allow create: if isVerified() && isValidId(projectId) && isValidId(scriptId)
+          && isValidProjectScript(incoming())
+          && incoming().authorId == request.auth.uid
+          && incoming().lastEditorId == request.auth.uid
+          && incoming().version == 1
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isProjectMember(projectId);
+        allow update: if isVerified() && isValidId(projectId) && isValidId(scriptId)
+          && isValidProjectScript(incoming())
+          && isProjectMember(projectId)
+          && incoming().authorId == existing().authorId
+          && incoming().authorName == existing().authorName
+          && incoming().createdAt == existing().createdAt
+          && incoming().lastEditorId == request.auth.uid
+          && incoming().version == existing().version + 1
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['code', 'lastEditorId', 'lastEditorName', 'version', 'updatedAt'])
+            ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'folder', 'language', 'description', 'lastEditorId', 'lastEditorName', 'version', 'updatedAt'])
+            ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'folder', 'language', 'code', 'description', 'lastEditorId', 'lastEditorName', 'version', 'updatedAt'])
+          );
+        allow delete: if isVerified() && isValidId(projectId) && isValidId(scriptId)
+          && isProjectMember(projectId)
+          && (existing().authorId == request.auth.uid || isProjectOwner(projectId));
+      }
+
+      // Real-Time Team Comments & Script Review Notes
+      match /comments/{commentId} {
+        allow get: if isValidId(projectId) && isValidId(commentId) && isProjectMember(projectId);
+        allow list: if isValidId(projectId) && isProjectMember(projectId);
+        allow create: if isVerified() && isValidId(projectId) && isValidId(commentId)
+          && isValidComment(incoming())
+          && incoming().createdAt == request.time
+          && isProjectMember(projectId);
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(projectId) && isValidId(commentId)
+          && isProjectMember(projectId)
+          && (existing().authorId == request.auth.uid || isProjectOwner(projectId));
+      }
+
+      // Active Voice Chat Peers
+      match /voicePeers/{peerId} {
+        allow get: if isValidId(projectId) && isValidId(peerId) && isProjectMember(projectId);
+        allow list: if isValidId(projectId) && isProjectMember(projectId);
+        allow create: if isVerified() && isValidId(projectId) && isValidId(peerId)
+          && isOwner(peerId)
+          && isValidVoicePeer(incoming(), peerId)
+          && incoming().joinedAt == request.time
+          && incoming().updatedAt == request.time
+          && isProjectMember(projectId);
+        allow update: if isVerified() && isValidId(projectId) && isValidId(peerId)
+          && isOwner(peerId)
+          && isValidVoicePeer(incoming(), peerId)
+          && isProjectMember(projectId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['muted', 'speaking', 'displayName', 'photoURL', 'updatedAt'])
+          && incoming().uid == existing().uid
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().updatedAt == request.time;
+        allow delete: if isVerified() && isValidId(projectId) && isValidId(peerId)
+          && isOwner(peerId)
+          && isProjectMember(projectId);
+      }
+
+      // WebRTC Signaling (Strict Recipient Confidentiality)
+      match /voiceSignals/{signalId} {
+        allow get: if isValidId(projectId) && isValidId(signalId)
+          && isProjectMember(projectId)
+          && (existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid);
+        allow list: if isValidId(projectId)
+          && isProjectMember(projectId)
+          && resource.data.toUid == request.auth.uid;
+        allow create: if isVerified() && isValidId(projectId) && isValidId(signalId)
+          && isValidVoiceSignal(incoming())
+          && incoming().createdAt == request.time
+          && isProjectMember(projectId);
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(projectId) && isValidId(signalId)
+          && isProjectMember(projectId)
+          && (existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid);
+      }
+    }
+
+    // === 5. Public Community Unity Script Library ===
+    match /communityScripts/{scriptId} {
+      allow get: if isValidId(scriptId) && isSignedIn() && existing().isPublic == true;
+      allow list: if isSignedIn() && resource.data.isPublic == true;
+      allow create: if isVerified() && isValidId(scriptId)
+        && isValidCommunityScript(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().isPublic == true
+        && incoming().likesCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(scriptId)
+        && isValidCommunityScript(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().authorName == existing().authorName
+        && incoming().createdAt == existing().createdAt
+        && incoming().isPublic == existing().isPublic
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Author edits script metadata/content
+          (existing().authorId == request.auth.uid
+            && incoming().likesCount == existing().likesCount
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'fileName', 'category', 'unityVersion', 'description', 'code', 'updatedAt']))
+          ||
+          // Action 2: Atomic Like (+1)
+          (incoming().likesCount == existing().likesCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt'])
+            && !exists(/databases/$(database)/documents/communityScripts/$(scriptId)/likes/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/communityScripts/$(scriptId)/likes/$(request.auth.uid)))
+          ||
+          // Action 3: Atomic Unlike (-1)
+          (incoming().likesCount == existing().likesCount - 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt'])
+            && exists(/databases/$(database)/documents/communityScripts/$(scriptId)/likes/$(request.auth.uid))
+            && !existsAfter(/databases/$(database)/documents/communityScripts/$(scriptId)/likes/$(request.auth.uid)))
+        );
+      allow delete: if isVerified() && isValidId(scriptId) && existing().authorId == request.auth.uid;
+
+      match /likes/{userId} {
+        allow get: if isValidId(scriptId) && isValidId(userId) && isOwner(userId);
+        allow list: if false;
+        allow create: if isVerified() && isValidId(scriptId) && isValidId(userId)
+          && isOwner(userId)
+          && isValidCommunityLike(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/communityScripts/$(scriptId));
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(scriptId) && isValidId(userId) && isOwner(userId);
+      }
+    }
+  }
+}
